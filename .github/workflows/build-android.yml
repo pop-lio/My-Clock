@@ -9,18 +9,38 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Extract project ZIP
         run: |
-          unzip -o My-Clock-Windows-Android-Complete.zip -d extracted
+          mkdir -p extracted
+          ZIP_FILE=$(find . -maxdepth 1 -type f -iname "*.zip" -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No ZIP file found!"
+            exit 1
+          fi
+
+          echo "Extracting $ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d extracted
+
+          PROJECT_DIR=$(dirname "$(find extracted -name package.json -not -path '*/node_modules/*' -print -quit)")
+
+          if [ -z "$PROJECT_DIR" ] || [ "$PROJECT_DIR" = "extracted" ]; then
+            echo "Project package.json not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project folder: $PROJECT_DIR"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -34,33 +54,34 @@ jobs:
           packages: platform-tools
 
       - name: Install dependencies
-        working-directory: extracted/My-Clock
+        working-directory: ${{ env.PROJECT_DIR }}
         run: npm install
 
       - name: Add Android platform
-        working-directory: extracted/My-Clock
+        working-directory: ${{ env.PROJECT_DIR }}
         run: npx cap add android
 
       - name: Sync Android
-        working-directory: extracted/My-Clock
+        working-directory: ${{ env.PROJECT_DIR }}
         run: npx cap sync android
 
       - name: Apply app icon
-        working-directory: extracted/My-Clock
+        working-directory: ${{ env.PROJECT_DIR }}
         run: npm run android:icons
 
       - name: Build APK
-        working-directory: extracted/My-Clock/android
+        working-directory: ${{ env.PROJECT_DIR }}/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
       - name: Rename APK
+        working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          mv extracted/My-Clock/android/app/build/outputs/apk/debug/app-debug.apk extracted/My-Clock/android/app/build/outputs/apk/debug/My-Clock.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/My-Clock.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: My-Clock-Android-APK
-          path: extracted/My-Clock/android/app/build/outputs/apk/debug/My-Clock.apk
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/My-Clock.apk
