@@ -1,0 +1,39 @@
+name: Build My Clock Windows EXE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          Expand-Archive -Path My-Clock-Windows-Android-Complete.zip -DestinationPath extracted -Force
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        working-directory: extracted/My-Clock
+        run: npm install
+
+      - name: Build Windows app
+        working-directory: extracted/My-Clock
+        run: npm run build:win
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: My-Clock-Windows-EXE
+          path: |
+            extracted/My-Clock/dist/*.exe
